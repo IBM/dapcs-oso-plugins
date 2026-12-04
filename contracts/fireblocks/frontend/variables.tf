@@ -43,3 +43,15 @@ variable "REFRESH_TOKEN" {
   description = "Fireblocks refresh token (in base64)"
   sensitive   = true
 }
+
+variable "ADMIN_CA_CERT" {
+  type        = string
+  description = "CA certificate (PEM) the proxy trusts for admin client certificates (POST /generate). Empty disables admin access"
+  default     = ""
+}
+
+variable "ADMIN_FINGERPRINTS" {
+  type        = list(string)
+  description = "Fingerprints (SHA256:...) of admin client certificates allowed to call POST /generate"
+  default     = []
+}
