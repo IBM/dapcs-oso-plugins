@@ -1,4 +1,4 @@
-// Copyright (c) 2025 IBM Corp.
+// Copyright (c) 2025, 2026 IBM Corp.
 // All rights reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,12 +15,6 @@
 
 variable "PREFIX" {
   type        = string
-}
-
-variable "DEBUG" {
-  type        = bool
-  description = "Create debug contracts, plaintext"
-  default     = true
 }
 
 variable "OSOENCRYPTIONPASS" {
@@ -102,7 +96,7 @@ variable "GREP11_CA" {
 variable "GREP11_CLIENT_KEY" {
   type      = string
   description = "GREP11 client key"
-  default   = ""
+  default = ""
   sensitive = true
 }
 
@@ -155,8 +149,8 @@ variable "C16_CLIENT_LOGLEVEL" {
 variable "C16_CLIENT_KEY" {
   type        = string
   description = "Crypto appliance client key"
-  default     = ""
-  sensitive   = true
+  default = ""
+  sensitive = true
 }
 
 variable "C16_CLIENT_CERT" {
@@ -181,4 +175,3 @@ variable "CRYPTO_PASSTHROUGH_ENABLEMENT" {
   default = true
   description = "Crypto passthrough enablement configuration"
 }
-
