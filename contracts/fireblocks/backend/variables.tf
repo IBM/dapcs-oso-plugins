@@ -137,7 +137,7 @@ variable "GREP11_CA" {
 }
 
 variable "GREP11_CLIENT_KEY" {
-  type      = string
+  type = string
   description = "GREP11 client key PKCS8 (PEM)"
   default = ""
   sensitive = true
