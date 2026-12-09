@@ -1,5 +1,5 @@
 #
-# (c) Copyright IBM Corp. 2024, 2025
+# (c) Copyright IBM Corp. 2024, 2026
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -90,8 +90,9 @@ class FBPlugin(PluginProtocol):
                 keys = signing_server.list_keys(key_type)
 
             except Exception as e:
-                logger.info("Error listing keys")
+                logger.error(f"Error listing {key_type.name} keys, skipping")
                 logger.debug(f"Error: {e}")
+                continue
 
             needed_keys = current_oso_plugin_app().Config().min_keys - len(keys)
 
@@ -100,8 +101,9 @@ class FBPlugin(PluginProtocol):
                     key_id, pub_key_pem = signing_server.generate_key_pair(key_type)
 
                 except Exception as e:
-                    logger.info("Error generating keys")
+                    logger.error(f"Error generating {key_type.name} key")
                     logger.debug(f"Error: {e}")
+                    continue
 
                 all_keys_info.append(
                     {
@@ -114,6 +116,20 @@ class FBPlugin(PluginProtocol):
         logger.info(f"Generated Keys: '{json.dumps(all_keys_info)}'")
 
         return signing_server
+
+    def rewrap(self, mk_rotation_request_id: str) -> List[str]:
+        """Rewrap all keystore keys after an HSM master-key rotation.
+
+        Uses the addon directly: ``self.signing_server`` would first top up
+        ``min_keys`` and those fresh keys are already on the new master key.
+        """
+        logger.info(f"Rewrapping keys for MK rotation request {mk_rotation_request_id}")
+        signing_server = cast(
+            SigningServerAddon, current_oso_plugin().addons["SigningServer"]
+        )
+        rewrapped_key_ids = signing_server.rewrap_keystore(mk_rotation_request_id)
+        self.signing_error = None
+        return rewrapped_key_ids
 
     @cached_property
     def mode(self) -> Literal["frontend", "backend"]:
@@ -236,9 +252,7 @@ class FBPlugin(PluginProtocol):
                     document = V1_3.Document(
                         id=str(message.transportMetadata.requestId),
                         content=model_dump_json(message),
-                        metadata="",
                     )
-
                     docs.append(document)
 
                 self.pending_messages.clear()
@@ -250,18 +264,20 @@ class FBPlugin(PluginProtocol):
                     document = V1_3.Document(
                         id=str(message_status.requestId),
                         content=model_dump_json(message_status),
-                        metadata="",
                     )
-
                     docs.append(document)
 
                 self.signed_statuses.clear()
 
         logger.debug(f"to_oso() returning: {docs=}")
-
         return V1_3.DocumentList(documents=docs, count=len(docs))
 
     def to_isv(self, oso: V1_3.DocumentList) -> list[str]:
+        """Convert OSO document list to ISV format.
+
+        The framework strips mk_rotation documents before
+        this method is called, so the plugin only sees normal signing documents.
+        """
         logger.debug(f"entering to_isv: {oso=}")
 
         match self.mode:
@@ -269,12 +285,10 @@ class FBPlugin(PluginProtocol):
                 for doc in oso.documents:
                     try:
                         message_status = MessageStatus.model_validate_json(doc.content)
-
                     except Exception as e:
-                        logger.error("ERROR: could not validate message")
+                        logger.error("ERROR: could not validate message status")
                         logger.debug(f"Invalid doc: {doc=}, Error {e}")
                         continue
-
                     self.signed_statuses.append(message_status)
 
             case "backend":
@@ -283,19 +297,16 @@ class FBPlugin(PluginProtocol):
                         message_envelope = MessageEnvelope.model_validate_json(
                             doc.content
                         )
-
                     except Exception as e:
-                        logger.error("ERROR: could not validate message")
+                        logger.error("ERROR: could not validate message envelope")
                         logger.debug(f"Invalid doc: {doc=}, Error {e}")
                         continue
 
                     message_status = self.sign(message_envelope)
-
                     logger.debug(
                         "Appending signed message status:"
                         f" {model_dump_json(message_status)}"
                     )
-
                     self.signed_statuses.append(message_status)
 
         return ["OK"]
@@ -324,8 +335,18 @@ class FBPlugin(PluginProtocol):
                 component_status = self.signing_server.health_check()
 
             except Exception as e:
-                logger.info("Error getting status")
+                logger.error("Error getting signing server status")
                 logger.debug(f"Error: {e}")
+                return V1_3.ComponentStatus(
+                    status_code=500,
+                    status="ERROR",
+                    errors=[
+                        V1_3.Error(
+                            code="STATUS-FAILED",
+                            message="Failed to get signing server status",
+                        )
+                    ],
+                )
 
             logger.debug(f"signing server status received: {component_status=}")
 
@@ -347,7 +368,6 @@ class FBPlugin(PluginProtocol):
         )
 
         for message_to_sign in message_envelope.message.payload.messagesToSign:
-            # TODO: Continue on error
             try:
                 signature = self.signing_server.sign(
                     key_id=message_envelope.message.payload.signingDeviceKeyId,
@@ -356,8 +376,13 @@ class FBPlugin(PluginProtocol):
 
             except Exception as e:
                 self.signing_error = True
-                logger.info("Error signing message")
+                logger.error(f"Error signing message index {message_to_sign.index}")
                 logger.debug(f"Error: {e}")
+                message_status.status = MessageState.FAILED
+                message_status.response = MessageResponse(
+                    errorMessage="Failed to sign message"
+                )
+                return message_status
 
             signed_message = SignedMessage(
                 index=message_to_sign.index,

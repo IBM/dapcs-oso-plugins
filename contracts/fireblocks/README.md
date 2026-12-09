@@ -50,11 +50,15 @@ OSO uses the encrypted workload to deploy the frontend (LPAR1) components during
 1. Copy the terraform template.
 
     `cp terraform.tfvars.template terraform.tfvars`
+
+    The file will contain secrets (for example `REFRESH_TOKEN`). Restrict access to it: `chmod 600 terraform.tfvars`, and delete it once the workload has been generated.
 1. Edit the `terraform.tfvars` file and assign values to the following terraform variables:
     - `FRONTEND_PLUGIN_IMAGE` - Frontend plugin image with sha256 digest
     - `FIREBLOCKS_AGENT_IMAGE` - Fireblocks agent image with sha256 digest
     - `MOBILE_GATEWAY_URL` - Mobile gateway url endpoint (default: https://mobile-api.fireblocks.io)
     - `REFRESH_TOKEN` - Refresh token for the API user (base64 encoded JSON)
+    - `ADMIN_CA_CERT` - (Optional) CA certificate (PEM) that issues admin client certificates allowed to generate documents (e.g. MK rotation) via `POST /api/frontend/v1alpha1/generate`
+    - `ADMIN_FINGERPRINTS` - (Optional) Fingerprints of those admin certificates, e.g. `["SHA256:..."]`. Both must be set: the proxy trusts `ADMIN_CA_CERT` and the plugin allows only these fingerprints
 1. To generate the encrypted workload, change to the `contracts` directory and run:
 
     `./create-frontend.sh`
@@ -72,6 +76,8 @@ The encrypted workload will be used within OSO when deploying along with the GRE
 1. Copy the terraform template
 
     `cp terraform.tfvars.template terraform.tfvars`
+
+    The file will contain secrets (private keys). Restrict access to it: `chmod 600 terraform.tfvars`, and delete it once the workload has been generated. If you run `tofu`/`terraform` manually instead of `create-backend.sh`, run `umask 077` first and delete any `terraform.tfstate*` files afterwards.
 1. Edit the `terraform.tfvars` file and assign values to the following terraform variables:
     - `PREFIX` - Prefix used for OSO deployment
     - `BACKEND_PLUGIN_IMAGE` - Backend plugin image with sha256 (see above)
@@ -84,7 +90,7 @@ By default, the backend deploys an internal GREP11 instance in the VM. To use an
 GREP11 will be running in the backend VM and will be communicated to over localhost.
 
 ###### Copy grep11-c16 image to registry
-Download the grep11-c16 image, copy it to the private registry, and obtain the sha256 of the image.  See the [IBM Hyper Protect Virtual Servers Documentation](https://www.ibm.com/docs/en/hpvs/2.1.x?topic=dcenasee-downloading-crypto-express-network-api-secure-execution-enclaves-major-release) for steps to locate and download the image.
+Download the grep11-c16 image, copy it to the private registry, and obtain the sha256 of the image.  See the [IBM Confidential Computing Container Runtime (CCRT) Documentation](https://www.ibm.com/docs/en/ccrt/2.2.x?topic=dcenasee-downloading-crypto-express-network-api-secure-execution-enclaves-major-releaseq) for steps to locate and download the image.
 
     - `GREP11_IMAGE` - GREP11-C16 image with sha256 (see above)
     - `DOMAIN` - Crypto appliance domain
@@ -105,7 +111,7 @@ Download the grep11-c16 image, copy it to the private registry, and obtain the s
     `./create-backend.sh`
 
 ## OSO Encrypted Workloads
-Within the orchestration process, OSO requires plugin workload definitions to be encrypted. When configuring OSO, the encrypted plugin workloads are specified in the FRONTEND_WORKLOADS and BACKEND_WORKLOADS OSO variables within the OSO `terraform.tfvars` file. After generating the encrypted plugin workloads using the `create_frontend.sh` and `create_backend.sh`, obtain the values for the FRONTEND_WORKLOADS and BACKEND_WORKLOADS OSO variables by running the following command from the `contracts` directory:
+Within the orchestration process, OSO requires plugin workload definitions to be encrypted. When configuring OSO, the encrypted plugin workloads are specified in the FRONTEND_WORKLOADS and BACKEND_WORKLOADS OSO variables within the OSO `terraform.tfvars` file. After generating the encrypted plugin workloads using the `create-frontend.sh` and `create-backend.sh`, obtain the values for the FRONTEND_WORKLOADS and BACKEND_WORKLOADS OSO variables by running the following command from the `contracts` directory:
 
 ### Hipersocket34
 When using an external grep11 server or crypto passthrough, `hipersocket34` for the `backend-plugin` in `BACKEND_WORKLOADS` should be set to false by setting the environment variable `HIPERSOCKET34=false` when running the `get_workloads.sh` script.
@@ -113,6 +119,17 @@ When using an external grep11 server or crypto passthrough, `hipersocket34` for 
 `./get_workloads.sh`
 
 Note: update the `env_seed` and `volume_path` within the backend workload section.
+
+## Contract security
+OSO uses a two-persona contract model. The Plugin Custodian creates the workload section using the scripts in this directory, and the OSO conductor creates the environment section separately. The two sections are only combined when the conductor hands the user-data to HPVS.
+
+Contracts are encrypted with the public CCRV encryption certificate. Encryption protects the confidentiality of the contract, but it does not prove who created the contract or whether it was changed. Because the certificate is public, anyone with write access to an encrypted workload could replace it with a workload of their own, which would then run with access to the workload volume and the GREP11 credentials.
+
+The workload section cannot be signed when it is generated, because the signing key and signature depend on the environment section, which does not exist yet. Protect the contracts operationally instead:
+
+- Allow access to the systems where contracts are created (the `frontend` and `backend` directories), stored (`output/frontend/frontend.yml` and `output/backend/user-data`) and transferred (the output of `get_workloads.sh`) only to authenticated and authorized personnel.
+- Restrict access to the LPARs to authenticated and authorized personnel only.
+- Pin all images by sha256 digest.
 
 ## Signing Key Registration Process
 

@@ -1,5 +1,5 @@
 #
-# (c) Copyright IBM Corp. 2025
+# (c) Copyright IBM Corp. 2025, 2026
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,12 +16,6 @@
 
 variable "PREFIX" {
   type = string
-}
-
-variable "DEBUG" {
-  type        = bool
-  description = "Create debug contracts, plaintext"
-  default     = false
 }
 
 variable "BACKEND_PLUGIN_IMAGE" {
@@ -105,6 +99,7 @@ variable "C16_CLIENT_KEY" {
   type        = string
   description = "Crypto appliance client key"
   default = ""
+  sensitive = true
 }
 
 variable "C16_CLIENT_CERT" {
@@ -143,6 +138,7 @@ variable "GREP11_CLIENT_KEY" {
   type = string
   description = "GREP11 client key PKCS8 (PEM)"
   default = ""
+  sensitive = true
 }
 
 variable "GREP11_CLIENT_CERT" {
@@ -156,4 +152,3 @@ variable "CRYPTO_PASSTHROUGH_ENABLEMENT" {
   default = false
   description = "Crypto passthrough enablement configuration"
 }
-

@@ -1,4 +1,4 @@
-// Copyright (c) 2025 IBM Corp.
+// Copyright (c) 2025, 2026 IBM Corp.
 // All rights reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -17,16 +17,11 @@ variable "PREFIX" {
   type        = string
 }
 
-variable "DEBUG" {
-  type        = bool
-  description = "Create debug contracts, plaintext"
-  default     = true
-}
-
 variable "OSOENCRYPTIONPASS" {
   type        = string
   description = "Encrypt data through the iteration pipeline (should be the same value as frontend plugin)"
   default     = ""
+  sensitive   = true
 }
 
 variable "BACKEND_PLUGIN_IMAGE" {
@@ -64,6 +59,7 @@ variable "PASSPHRASE" {
   type        = string
   description = "Passphrase for cold-bridge. Use '{{EMPTY}}' so that the bridge data is not cyphered and can be managed by OSO"
   default     = "{{EMPTY}}"
+  sensitive   = true
 }
 
 
@@ -101,6 +97,7 @@ variable "GREP11_CLIENT_KEY" {
   type = string
   description = "GREP11 client key"
   default = ""
+  sensitive = true
 }
 
 variable "GREP11_CLIENT_CERT" {
@@ -153,6 +150,7 @@ variable "C16_CLIENT_KEY" {
   type        = string
   description = "Crypto appliance client key"
   default = ""
+  sensitive = true
 }
 
 variable "C16_CLIENT_CERT" {
@@ -177,4 +175,3 @@ variable "CRYPTO_PASSTHROUGH_ENABLEMENT" {
   default = true
   description = "Crypto passthrough enablement configuration"
 }
-

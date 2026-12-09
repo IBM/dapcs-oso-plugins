@@ -13,6 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# NOTE: This Dockerfile is provided as a sample that can be used to build the
+# Ripple Custody plugin container image.
+
 ARG RELEASEVER=9
 ARG NGINX_VERSION=1.30.4
 ARG NGINX_PKG_RELEASE=1~trixie
@@ -130,7 +133,6 @@ COPY --from=runtime-install /installroot /
 ENV HOME=/app-root
 RUN install --directory --mode 0700 --owner 1001 --group 0 \
         "${HOME}" \
-        "${HOME}/.ssh" \
     ; chown -R 1001:0 /var/run \
     ; chmod -R ug+rwX /var/run \
     ; chown -R 1001:0 /var/lib/nginx \
