@@ -21,9 +21,17 @@ OSOENCRYPTIONPASS=""
 
 NOTARY_MESSAGING_PUBLIC_KEY=""
 
-### GREP11 ###
+### GREP11 (internal) ###
 GREP11_IMAGE="registry.control23.dap.local/oso/grep11@sha256:"
-DOMAIN=""
+NGINX_IMAGE="registry.control23.dap.local/oso/nginx@sha256:"
+# One ep11server container is created per entry, with nginx failing over across them.
+# Use the same values AND the same order as the `domain-id` of each entry in the conductor's
+# CRYPTO_PASSTHROUGH_ENABLEMENT `crypto` list (crypto-pt index-1, index-2, ...).
+# Format is card.domain in hex, e.g. "0c.001f". Do not repeat a domain.
+DOMAINS = [
+  "",
+]
+# DOMAIN="" is still accepted as a single-domain shorthand, but only when DOMAINS is empty.
 
 #### crypto passthrough
 CRYPTO_PASSTHROUGH_ENABLEMENT=false

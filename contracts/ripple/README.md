@@ -88,7 +88,9 @@ The encrypted workload will be used within OSO when deploying along with the GRE
     - `CRYPTO_PASSTHROUGH_ENABLEMENT` - To enable crypto passthrough
     - `INTERNAL_GREP11` - boolean value for to bringup grep11 interanally or externally
     - `GREP11_IMAGE` - grep11 image with with sha256
-    - `DOMAIN` - Domain id.
+    - `NGINX_IMAGE` - nginx image with sha256. Required when `INTERNAL_GREP11` is true (see "Crypto domains" below)
+    - `DOMAINS` - List of crypto domains (card.domain in hex, e.g. `"0c.001f"`) for the internal grep11. Required when `INTERNAL_GREP11` is true (see "Crypto domains" below)
+    - `DOMAIN` - Optional single-domain shorthand, used only when `DOMAINS` is empty. Prefer `DOMAINS`
 
     below grep11 certs are optional, when `INTERNAL_GREP11` is true
     - `GREP11_CA` - GREP11 CA certificate
@@ -100,6 +102,27 @@ The encrypted workload will be used within OSO when deploying along with the GRE
     - `C16_CLIENT_CERT` - Crypto appliance client certificate (certs/c16client.pem)
     - `C16_CLIENT_KEY` - Crypto appliance client key (certs/c16client-key.pem)
     - `C16_CLIENT_HOST` - Crypto appliance host IP address - only set if default value (192.168.128.4) is not correct
+
+    #### Crypto domains (internal grep11)
+
+    The conductor can attach several crypto domains to the backend VM (the `crypto` list in `CRYPTO_PASSTHROUGH_ENABLEMENT`,
+    rendered as `crypto-pt` `index-1`, `index-2`, ... in the backend contract). The backend contract generated here is built
+    separately and does not read that data, so the domains must be repeated in `DOMAINS`:
+
+    - `DOMAINS[i]` must equal the `domain-id` of the conductor's `crypto` entry `i` (`index-(i+1)`), same values, same order.
+      Example: conductor `crypto-pt` has `index-1: 0c.001f`, `index-2: 0c.0020`, `index-3: 0c.0021`, so set
+      `DOMAINS = ["0c.001f", "0c.0020", "0c.0021"]`.
+    - One `ep11server-<n>` container is created per entry, each with its own `srv1/grep11server-<n>.yaml` and port (`9877`, `9878`, ...).
+      The ports are only used inside the backend pod; nothing is published on the host for them.
+    - An nginx container listens on `9876` and proxies TCP to the ep11server containers, skipping any that is down
+      (`max_fails=3 fail_timeout=10s`). TLS is not terminated by nginx. `ibm.cfg` still points to `localhost:9876`.
+    - A single domain follows the same layout: one `ep11server-1` behind nginx.
+    - Failover assumes all domains hold the same master key (same MKVP). If a domain does not attach to the VM (for example the
+      conductor's `on_failure_continue` is `true` or `force`), its ep11server cannot serve requests and nginx uses the others.
+    - When `INTERNAL_GREP11` is false none of this applies. The external grep11 endpoint and certificates are used as before.
+
+    Existing deployments using `DOMAIN` must now also set `NGINX_IMAGE`, and the grep11 container is named `ep11server-1` and
+    no longer publishes host port 9876.
 
 3. To generate the encrypted workload, change to the `contracts/ripple` directory and run:
 
