@@ -121,9 +121,32 @@ variable "GREP11_IMAGE" {
 
 variable "DOMAIN" {
   type        = string
-  description = "Crypto appliance domain"
+  description = "Crypto appliance domain. Single-domain shorthand, used only when DOMAINS is empty. Prefer DOMAINS."
   nullable = true
   default = null
+}
+
+variable "DOMAINS" {
+  type        = list(string)
+  description = "Crypto domains (card.domain, e.g. \"0c.001f\") for the internal GREP11. One ep11server container is created per entry. Use the same values and order as the conductor CRYPTO_PASSTHROUGH_ENABLEMENT crypto list (index-1, index-2, ...)."
+  default     = []
+
+  validation {
+    condition     = alltrue([for d in var.DOMAINS : trimspace(d) != ""])
+    error_message = "DOMAINS must not contain empty entries."
+  }
+
+  validation {
+    condition     = length(distinct(var.DOMAINS)) == length(var.DOMAINS)
+    error_message = "DOMAINS must not contain duplicate entries."
+  }
+}
+
+variable "NGINX_IMAGE" {
+  type        = string
+  description = "Nginx image name with registry and sha256. Fronts the internal GREP11 ep11server containers on port 9876."
+  nullable    = true
+  default     = null
 }
 
 variable "C16_CLIENT_HOST" {

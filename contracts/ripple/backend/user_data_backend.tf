@@ -54,6 +54,17 @@ resource "local_file" "grep_client_cert" {
 
 
 locals {
+  # Internal GREP11: one ep11server per crypto domain. DOMAINS wins; DOMAIN (single value) is the legacy fallback.
+  # Servers share the pod network namespace, so each gets a unique port (9877, 9878, ...). Nginx owns 9876.
+  grep11_domains = length(var.DOMAINS) > 0 ? var.DOMAINS : (var.DOMAIN != null && var.DOMAIN != "" ? [var.DOMAIN] : [])
+  grep11_servers = var.INTERNAL_GREP11 ? [
+    for i, domain in local.grep11_domains : {
+      num    = i + 1
+      domain = domain
+      port   = 9877 + i
+    }
+  ] : []
+
   # Assign each vault a 1-based label (num) and a unique gRPC port (10001, 10002, ...).
   resolved_vaults = [
     for i, vault_id in var.VAULT_IDS : {
@@ -90,16 +101,36 @@ resource "local_file" "podman-play" {
       enable_ep11server = var.INTERNAL_GREP11,
       crypto_pass_enable = var.CRYPTO_PASSTHROUGH_ENABLEMENT,
       grep11_image = var.GREP11_IMAGE,
+      grep11_servers = local.grep11_servers,
+      nginx_image = var.NGINX_IMAGE,
     } },
   )
   filename = "podman-play/play.yml"
   file_permission = "0600"
+
+  lifecycle {
+    precondition {
+      condition     = !var.INTERNAL_GREP11 || length(local.grep11_domains) > 0
+      error_message = "INTERNAL_GREP11 is true but no crypto domain is set. Set DOMAINS (preferred) or DOMAIN."
+    }
+    precondition {
+      condition     = !var.INTERNAL_GREP11 || (var.NGINX_IMAGE != null && var.NGINX_IMAGE != "")
+      error_message = "INTERNAL_GREP11 is true but NGINX_IMAGE is not set."
+    }
+    precondition {
+      condition     = !var.INTERNAL_GREP11 || (var.GREP11_IMAGE != null && var.GREP11_IMAGE != "")
+      error_message = "INTERNAL_GREP11 is true but GREP11_IMAGE is not set."
+    }
+  }
 
   depends_on = [
     local_file.ibm_cfg,
     local_file.grep_ca,
     local_file.grep_client_key,
     local_file.grep_client_cert,
+    local_file.grep11_cfg,
+    local_file.grep11_nginx_cfg,
+    local_file.grep11_ca_cert,
     local_file.grep11_server_key,
     local_file.grep11_server_cert,
     null_resource.crypto_deps
@@ -172,10 +203,19 @@ resource "local_file" "contract_encrypted" {
 }
 
 
+# One server config per crypto domain: srv1/grep11server-1.yaml, grep11server-2.yaml, ...
 resource "local_file" "grep11_cfg" {
+  for_each = { for s in local.grep11_servers : tostring(s.num) => s }
+  content = local.grep11_cfg[each.key]
+  filename = "${path.module}/podman-play/srv1/grep11server-${each.value.num}.yaml"
+  file_permission = "0664"
+}
+
+# Nginx stream proxy: 9876 -> the ep11server containers (failover across domains).
+resource "local_file" "grep11_nginx_cfg" {
   count = var.INTERNAL_GREP11 ? 1 : 0
-  content = local.grep11_cfg
-  filename = "${path.module}/podman-play/srv1/grep11server.yaml"
+  content = templatefile("${path.module}/nginx.conf.tftpl", { tpl = { servers = local.grep11_servers } })
+  filename = "${path.module}/podman-play/nginx/nginx.conf"
   file_permission = "0664"
 }
 
@@ -240,7 +280,9 @@ servers:
     client_cert_file: "/etc/c16/c16client.pem"
 EOT
 
-  grep11_cfg = <<-EOT
+  # Same server config as before, rendered once per crypto domain with its own port.
+  grep11_cfg = {
+    for s in local.grep11_servers : tostring(s.num) => <<-EOT
 logging:
   levels:
     entry: debug
@@ -248,7 +290,7 @@ ep11crypto:
   enabled: true
   connection:
     address: 0.0.0.0
-    port: 9876
+    port: ${s.port}
     tls:
       enabled: true
       certfile: /cfg/grep11server.pem
@@ -261,6 +303,7 @@ ep11crypto:
     keepalive:
       serverKeepaliveTime: 30
       serverKeepaliveTimeout: 5
-  domain: "${var.DOMAIN}"
+  domain: "${s.domain}"
 EOT
+  }
 }

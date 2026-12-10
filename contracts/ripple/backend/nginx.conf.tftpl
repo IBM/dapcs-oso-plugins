@@ -1,0 +1,20 @@
+events {}
+
+# TCP (stream) proxy in front of the ep11server containers, one per crypto domain.
+# TLS is not terminated here: the client talks mTLS directly to the selected ep11server.
+# A server that fails max_fails times is skipped for fail_timeout, and the connection is
+# retried on the next server (proxy_next_upstream), so any available domain is used.
+stream {
+    upstream grep11_servers {
+%{ for s in tpl.servers ~}
+        server 127.0.0.1:${s.port} max_fails=3 fail_timeout=10s;
+%{ endfor ~}
+    }
+
+    server {
+        listen 9876;
+
+        proxy_pass grep11_servers;
+        proxy_next_upstream on;
+    }
+}

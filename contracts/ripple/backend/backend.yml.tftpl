@@ -104,18 +104,18 @@ spec:
         - containerPort: 4000
           hostPort: 4000
 
-%{ if tpl.enable_ep11server }
-    - name: ep11server
+%{ if tpl.enable_ep11server ~}
+    # One ep11server per crypto domain. All containers share the pod network namespace, so each
+    # listens on its own port (set in its grep11server-<n>.yaml and PORT) and is reached only via nginx.
+%{ for s in tpl.grep11_servers ~}
+    - name: ep11server-${s.num}
       image: ${tpl.grep11_image}
       securityContext:
         runAsUser: 0
         privileged: true
-      ports:
-        - containerPort: 9876
-          hostPort: 9876
       env:
         - name: PORT
-          value: "9876"
+          value: "${s.port}"
       volumeMounts:
 %{ if !tpl.crypto_pass_enable }
         - name: cfg
@@ -123,10 +123,18 @@ spec:
 %{ endif ~}
         - name: srv1
           mountPath: /cfg
-        - name: grep11server-yaml
+        - name: grep11server-yaml-${s.num}
           mountPath: /etc/ep11server/ep11server.yaml
         - name: z90crypt
           mountPath: /dev/z90crypt
+%{ endfor ~}
+
+    # Nginx fronts the ep11server containers on 9876 (what ibm.cfg points to) and fails over across them.
+    - name: grep11-nginx
+      image: ${tpl.nginx_image}
+      volumeMounts:
+        - name: grep11-nginx-conf
+          mountPath: /etc/nginx/nginx.conf
 %{~ endif ~}
 
   volumes:
@@ -156,9 +164,16 @@ spec:
         path: ./srv1
         type: Directory
 
-    - name: grep11server-yaml
+%{ for s in tpl.grep11_servers ~}
+    - name: grep11server-yaml-${s.num}
       hostPath:
-        path: ./srv1/grep11server.yaml
+        path: ./srv1/grep11server-${s.num}.yaml
+        type: File
+
+%{ endfor ~}
+    - name: grep11-nginx-conf
+      hostPath:
+        path: ./nginx/nginx.conf
         type: File
 
     - name: z90crypt
