@@ -41,9 +41,12 @@ RUN microdnf --assumeyes \
             rpm-build rpmlint rpmdevtools \
     ; microdnf --assumeyes clean all
 
-ADD --checksum=sha512:5e7a504aa89c8ae392d81a244b606ef9e6ba99e837b4f009ced77a2a90920852 \
-    https://github.com/nginx/pkg-oss/archive/refs/tags/${NGINX_VERSION}-${NGINX_PKG_RELEASE%~*}.tar.gz \
-    /archive
+RUN curl -fL \
+    "https://github.com/nginx/pkg-oss/archive/refs/tags/${NGINX_VERSION}-${NGINX_PKG_RELEASE%~*}.tar.gz" \
+    -o /archive \
+    && echo "029fd2bc1c27492fe6b095f346358692dca4fafd49c82269958ef8383a985d6b0383e5acd8af5603900d037e6f7fe569de15581873e50cc711b1f600259dfd9d  /archive" \
+    | sha512sum -c -
+
 COPY /patches/nginx.spec.in.patch /project/
 RUN tar xzf /archive -C /project --strip-components=1 \
     && cd /project/rpm/SPECS \
