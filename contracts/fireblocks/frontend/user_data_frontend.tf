@@ -24,6 +24,7 @@ resource "local_file" "frontend_podman_play" {
       refresh_token = var.REFRESH_TOKEN,
       admin_ca_cert = var.ADMIN_CA_CERT,
       admin_fingerprints = var.ADMIN_FINGERPRINTS,
+      dns_nameservers = length(var.DNS_NAMESERVERS) > 0 ? var.DNS_NAMESERVERS : ["127.0.0.1"],
     } },
   )
   filename = "frontend/podman-play.yml"

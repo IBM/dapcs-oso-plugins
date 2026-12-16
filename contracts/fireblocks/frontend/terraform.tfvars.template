@@ -12,3 +12,7 @@ REFRESH_TOKEN=""
 # -----END CERTIFICATE-----
 # EOT
 # ADMIN_FINGERPRINTS=["SHA256:..."]
+# DNS Configuration (optional, defaults to ["127.0.0.1"])
+DNS_NAMESERVERS = [
+    "127.0.0.1"
+]

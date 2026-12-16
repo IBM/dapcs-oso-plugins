@@ -55,3 +55,9 @@ variable "ADMIN_FINGERPRINTS" {
   description = "Fingerprints (SHA256:...) of admin client certificates allowed to call POST /generate"
   default     = []
 }
+
+variable "DNS_NAMESERVERS" {
+  type        = list(string)
+  description = "List of DNS nameservers for frontend plugin pod dnsConfig"
+  default     = ["127.0.0.1"]
+}
