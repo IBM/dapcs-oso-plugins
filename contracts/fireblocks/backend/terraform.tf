@@ -17,12 +17,8 @@
 terraform {
   required_providers {
     hpcr = {
-      source  = "ibm-hyper-protect/hpcr"
-      version = ">= 0.11.0"
-    }
-    null = {
-      source = "hashicorp/null"
-      version = "3.2.3"
+      source  = "registry.terraform.io/ibm-hyper-protect/hpcr"
+      version = ">= 1.17.1"
     }
   }
 }

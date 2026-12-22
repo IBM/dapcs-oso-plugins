@@ -102,11 +102,11 @@ resource "local_file" "podman-play" {
     local_file.grep_client_cert,
     local_file.grep11_server_key,
     local_file.grep11_server_cert,
-    null_resource.crypto_deps
+    terraform_data.crypto_deps
   ]
 }
 
-resource "null_resource" "crypto_deps" {
+resource "terraform_data" "crypto_deps" {
   count = var.CRYPTO_PASSTHROUGH_ENABLEMENT ? 0 : 1
 
   depends_on = [
