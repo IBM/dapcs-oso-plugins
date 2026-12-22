@@ -17,7 +17,7 @@
 # Ripple Custody plugin container image.
 
 ARG RELEASEVER=9
-ARG NGINX_VERSION=1.30.4
+ARG NGINX_VERSION=1.30.8
 ARG NGINX_PKG_RELEASE=1~trixie
 
 # ---- nginx RPM build ----
@@ -41,9 +41,12 @@ RUN microdnf --assumeyes \
             rpm-build rpmlint rpmdevtools \
     ; microdnf --assumeyes clean all
 
-ADD --checksum=sha256:a5a3c5c29504d411f3d82738322dcc9a24202db652512878051a9767eb4ce714 \
-    https://github.com/nginx/pkg-oss/archive/refs/tags/${NGINX_VERSION}-${NGINX_PKG_RELEASE%~*}.tar.gz \
-    /archive
+RUN curl -fL \
+    "https://github.com/nginx/pkg-oss/archive/refs/tags/${NGINX_VERSION}-${NGINX_PKG_RELEASE%~*}.tar.gz" \
+    -o /archive \
+    && echo "029fd2bc1c27492fe6b095f346358692dca4fafd49c82269958ef8383a985d6b0383e5acd8af5603900d037e6f7fe569de15581873e50cc711b1f600259dfd9d  /archive" \
+    | sha512sum -c -
+
 COPY /patches/nginx.spec.in.patch /project/
 RUN tar xzf /archive -C /project --strip-components=1 \
     && cd /project/rpm/SPECS \
