@@ -46,11 +46,13 @@ spec:
           hostPort: 4000
     - name: frontend_fireblocks_agent
       image: ${tpl.fbagent_image}
-      command: [ "/bin/bash", "-c", "--" ]
-      args: [ "echo $REFRESH_TOKEN | base64 -d > /app/dist/.fireblocks-refresh-token && node /app/dist" ]
+      command: [ "/bin/sh", "-c", "--" ]
+      args: [ "echo $REFRESH_TOKEN | base64 -d > /app/data/.fireblocks-refresh-token && exec node /app/dist/index.js" ]
       env:
         - name: CUSTOMER_SERVER_URL
           value: "http://127.0.0.1:8080/internal"
+        - name: ALLOW_INSECURE_CUSTOMER_SERVER
+          value: "true"
         - name: MOBILE_GATEWAY_URL
           value: "${tpl.mobile_gateway_url}"
         - name: REFRESH_TOKEN
