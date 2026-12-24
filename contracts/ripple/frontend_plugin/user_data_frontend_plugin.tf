@@ -52,10 +52,10 @@ resource "hpcr_tgz" "frontend_plugin_workload" {
 
 # Remove the plaintext play.yml after it has been archived to avoid leaving
 # the private key (HMZ_USER_SK) in a world-readable intermediate file on disk.
-resource "null_resource" "cleanup_frontend_play" {
+resource "terraform_data" "cleanup_frontend_play" {
   depends_on = [hpcr_tgz.frontend_plugin_workload]
 
-  triggers = {
+  triggers_replace = {
     play_content = local_file.frontend_plugin_podman_play.content
   }
 
