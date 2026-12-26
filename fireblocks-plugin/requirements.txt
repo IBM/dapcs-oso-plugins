@@ -49,7 +49,7 @@ pydantic-core==2.50.5
     # via pydantic
 pydantic-settings==2.16.4
     # via ibm-oso-fireblocks-plugin
-python-dotenv==1.2.4
+python-dotenv==1.2.5
     # via pydantic-settings
 referencing==0.37.0
     # via
