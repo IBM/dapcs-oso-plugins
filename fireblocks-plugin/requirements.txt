@@ -2,7 +2,7 @@
 #    uv export --no-hashes --no-emit-project --frozen --output-file=requirements.txt --no-dev --no-extra test
 annotated-types==0.8.0
     # via pydantic
-attrs==26.1.0
+attrs==26.2.0
     # via
     #   jsonschema
     #   referencing
